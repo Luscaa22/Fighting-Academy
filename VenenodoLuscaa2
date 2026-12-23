@@ -1,0 +1,142 @@
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ContentProvider = game:GetService("ContentProvider")
+local localPlayer = Players.LocalPlayer
+
+local DURACAO = 6   -- segundos
+local VOLUME = 10   -- 0 a 10
+local FRASE = "I SEE YOU"
+
+local IMAGENS = {
+	"rbxthumb://type=Asset&id=1119705749&w=420&h=420",  -- rosto sorrindo (principal)
+	"rbxthumb://type=Asset&id=11837451869&w=420&h=420", -- rosto distorcido
+	"rbxthumb://type=Asset&id=12351005389&w=420&h=420", -- rosto de estática
+}
+local SONS = {
+	"rbxassetid://1843497734",      -- Chaos (APMOfficial)
+	"rbxassetid://138001651207846", -- Dark Ambient Scary Horror Suspense
+}
+
+local function spook()
+	local pai = (gethui and gethui()) or game:GetService("CoreGui")
+	if not pcall(function() local t = Instance.new("Folder") t.Parent = pai t:Destroy() end) then
+		pai = localPlayer:WaitForChild("PlayerGui")
+	end
+
+	if pai:FindFirstChild("SpookGui") then return end -- evita sobrepor dois sustos
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "SpookGui"
+	gui.IgnoreGuiInset, gui.DisplayOrder, gui.ResetOnSpawn = true, 999999, false
+	gui.Parent = pai
+
+	-- pré-carrega imagens e sons pra tudo começar junto
+	local pre = {}
+	for _, img in ipairs(IMAGENS) do
+		local l = Instance.new("ImageLabel")
+		l.Image = img
+		table.insert(pre, l)
+	end
+	for _, id in ipairs(SONS) do
+		local s = Instance.new("Sound")
+		s.SoundId = id
+		table.insert(pre, s)
+	end
+	pcall(function() ContentProvider:PreloadAsync(pre) end)
+
+	for i, id in ipairs(SONS) do
+		local s = Instance.new("Sound")
+		s.SoundId = id
+		s.Volume = VOLUME
+		s.PlaybackSpeed = (i == 1) and 1.15 or 0.85
+		s.Parent = gui
+		s:Play()
+	end
+
+	local fundo = Instance.new("Frame")
+	fundo.Size = UDim2.fromScale(1, 1)
+	fundo.BackgroundColor3 = Color3.new(0, 0, 0)
+	fundo.BorderSizePixel = 0
+	fundo.Parent = gui
+
+	local rosto = Instance.new("ImageLabel")
+	rosto.AnchorPoint = Vector2.new(0.5, 0.5)
+	rosto.Position = UDim2.fromScale(0.5, 0.5)
+	rosto.Size = UDim2.fromScale(1.6, 1.6)
+	rosto.BackgroundTransparency = 1
+	rosto.ScaleType = Enum.ScaleType.Crop
+	rosto.Image = IMAGENS[1]
+	rosto.Parent = fundo
+
+	local vermelho = Instance.new("Frame")
+	vermelho.Size = UDim2.fromScale(1, 1)
+	vermelho.BackgroundColor3 = Color3.fromRGB(170, 0, 0)
+	vermelho.BackgroundTransparency = 1
+	vermelho.BorderSizePixel = 0
+	vermelho.Parent = fundo
+
+	local faixas = {}
+	for i = 1, 14 do
+		local f = Instance.new("Frame")
+		f.BorderSizePixel = 0
+		f.BackgroundColor3 = Color3.new(1, 1, 1)
+		f.BackgroundTransparency = 1
+		f.Parent = fundo
+		faixas[i] = f
+	end
+
+	local frase = Instance.new("TextLabel")
+	frase.AnchorPoint = Vector2.new(0.5, 1)
+	frase.Position = UDim2.fromScale(0.5, 0.96)
+	frase.Size = UDim2.fromScale(0.9, 0.13)
+	frase.BackgroundTransparency = 1
+	frase.Text = FRASE
+	frase.TextScaled = true
+	frase.Font = Enum.Font.Creepster
+	frase.TextColor3 = Color3.fromRGB(220, 0, 0)
+	frase.TextStrokeTransparency = 0
+	frase.Parent = fundo
+
+	local cam = workspace.CurrentCamera
+	local inicio = os.clock()
+	local con
+	con = RunService.RenderStepped:Connect(function()
+		local t = os.clock() - inicio
+		if t < 1.5 then
+			rosto.Image = IMAGENS[math.floor(t * 14) % #IMAGENS + 1]
+		else
+			rosto.Image = IMAGENS[1]
+		end
+		local zoom = math.max(1, 1.6 - t * 1.4) + math.max(0, t - 2) * 0.12 + math.random() * 0.06
+		rosto.Size = UDim2.fromScale(zoom, zoom)
+		rosto.Position = UDim2.new(0.5, math.random(-18, 18), 0.5, math.random(-18, 18))
+		rosto.Rotation = math.random(-4, 4)
+		rosto.ImageColor3 = (math.random() < 0.15) and Color3.fromRGB(255, 60, 60) or Color3.new(1, 1, 1)
+		vermelho.BackgroundTransparency = (math.random() < 0.2) and 0.35 or 1
+		frase.Visible = math.floor(t * 8) % 2 == 0
+		for _, f in ipairs(faixas) do
+			if math.random() < 0.35 then
+				f.Size = UDim2.new(1, 0, 0, math.random(2, 14))
+				f.Position = UDim2.fromScale(0, math.random())
+				f.BackgroundTransparency = 0.4 + math.random() * 0.5
+			else
+				f.BackgroundTransparency = 1
+			end
+		end
+		cam.CFrame = cam.CFrame * CFrame.Angles(math.rad(math.random(-3, 3)), math.rad(math.random(-3, 3)), math.rad(math.random(-2, 2)))
+	end)
+
+	task.delay(DURACAO, function()
+		con:Disconnect()
+		gui:Destroy()
+	end)
+end
+
+spook()
+
+task.wait(1)
+
+while true do
+-- nada
+end
